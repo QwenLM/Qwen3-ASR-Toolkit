@@ -26,6 +26,7 @@ def parse_args():
     parser.add_argument("--tmp-dir", '-t', type=str, default=os.path.join(os.path.expanduser("~"), "qwen3-asr-cache"), help="Temp directory path")
     parser.add_argument("--save-srt", '-srt', action="store_true", help="Save SRT subtitle file")
     parser.add_argument("--silence", '-s', action="store_true", help="Reduce the output info on the terminal")
+    parser.add_argument("--enable-itn", '-itn', action="store_true" , help="Enable Inverse Text Normalization")
     return parser.parse_args()
 
 
@@ -39,6 +40,7 @@ def main():
     tmp_dir = args.tmp_dir
     save_srt = args.save_srt
     silence = args.silence
+    enable_itn = args.enable_itn
 
     # check if input file exists
     if input_file.startswith(("http://", "https://")):
@@ -89,7 +91,7 @@ def main():
     languages = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=num_threads) as executor:
         future_dict = {
-            executor.submit(qwen3asr.asr, wav_path, context): idx
+            executor.submit(qwen3asr.asr, wav_path, context, enable_itn): idx
             for idx, wav_path in enumerate(wav_path_list)
         }
         if not silence:
