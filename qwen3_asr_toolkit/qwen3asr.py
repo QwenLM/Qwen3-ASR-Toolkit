@@ -96,7 +96,7 @@ class QwenASR:
         text = fix_char_repeats(text, threshold)
         return fix_pattern_repeats(text, threshold)
 
-    def asr(self, wav_url: str, context: str = ""):
+    def asr(self, wav_url: str, context: str = "", enable_itn: bool = False):
         if not wav_url.startswith("http"):
             assert os.path.exists(wav_url), f"{wav_url} not exists!"
             file_path = wav_url
@@ -135,7 +135,7 @@ class QwenASR:
                     result_format="message",
                     asr_options={
                         "enable_lid": True,
-                        "enable_itn": False
+                        "enable_itn": enable_itn
                     }
                 )
 
