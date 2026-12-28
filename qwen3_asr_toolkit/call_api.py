@@ -26,7 +26,10 @@ def parse_args():
     parser.add_argument("--tmp-dir", '-t', type=str, default=os.path.join(os.path.expanduser("~"), "qwen3-asr-cache"), help="Temp directory path")
     parser.add_argument("--save-srt", '-srt', action="store_true", help="Save SRT subtitle file")
     parser.add_argument("--silence", '-s', action="store_true", help="Reduce the output info on the terminal")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.vad_segment_threshold <= 0:
+        parser.error("--vad-segment-threshold must be positive")
+    return args
 
 
 def main():
