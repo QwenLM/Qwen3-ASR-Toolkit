@@ -78,19 +78,15 @@ class QwenASR:
                             end_index += k
 
                         result.append(pattern)
-                        result.append(fix_pattern_repeats(s[end_index:], thresh, max_len))
-                        i = n
+                        i = end_index
                         found = True
                         break
 
-                if found:
-                    break
-                else:
+                if not found:
                     result.append(s[i])
                     i += 1
 
-            if not found:
-                result.append(s[i:])
+            result.append(s[i:])
             return ''.join(result)
 
         text = fix_char_repeats(text, threshold)
