@@ -50,6 +50,8 @@ def load_audio(file_path: str) -> np.ndarray:
 
 
 def process_vad(wav: np.ndarray, worker_vad_model, segment_threshold_s: int = 120, max_segment_threshold_s: int = 180) -> list[np.ndarray]:
+    if segment_threshold_s <= 0 or max_segment_threshold_s <= 0:
+        raise ValueError("VAD segment thresholds must be positive")
     try:
         vad_params = {
             'sampling_rate': WAV_SAMPLE_RATE,
