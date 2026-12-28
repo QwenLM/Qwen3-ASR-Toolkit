@@ -1,4 +1,5 @@
 import argparse
+import tempfile
 import os
 import srt
 import requests
@@ -73,36 +74,34 @@ def main():
     else:
         wav_list = [(0, len(wav), wav)]
 
-    # Save processed audio to tmp dir
-    wav_name = os.path.basename(input_file)
-    wav_dir_name = os.path.splitext(wav_name)[0]
-    save_dir = os.path.join(tmp_dir, wav_dir_name)
+    # Keep each run's chunks separate, including inputs with the same basename.
+    os.makedirs(tmp_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=tmp_dir) as save_dir:
+        wav_path_list = []
+        for idx, (_, _, wav_data) in enumerate(wav_list):
+            wav_path = os.path.join(save_dir, f"chunk_{idx}.wav")
+            save_audio_file(wav_data, wav_path)
+            wav_path_list.append(wav_path)
 
-    wav_path_list = []
-    for idx, (_, _, wav_data) in enumerate(wav_list):
-        wav_path = os.path.join(save_dir, f"{wav_name}_{idx}.wav")
-        save_audio_file(wav_data, wav_path)
-        wav_path_list.append(wav_path)
-
-    # Multithread call qwen3-asr-flash api
-    results = []
-    languages = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=num_threads) as executor:
-        future_dict = {
-            executor.submit(qwen3asr.asr, wav_path, context): idx
-            for idx, wav_path in enumerate(wav_path_list)
-        }
-        if not silence:
-            pbar = tqdm(total=len(future_dict), desc="Calling Qwen3-ASR-Flash API")
-        for future in concurrent.futures.as_completed(future_dict):
-            idx = future_dict[future]
-            language, recog_text = future.result()
-            results.append((idx, recog_text))
-            languages.append(language)
+        # Multithread call qwen3-asr-flash api
+        results = []
+        languages = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=num_threads) as executor:
+            future_dict = {
+                executor.submit(qwen3asr.asr, wav_path, context): idx
+                for idx, wav_path in enumerate(wav_path_list)
+            }
             if not silence:
-                pbar.update(1)
-        if not silence:
-            pbar.close()
+                pbar = tqdm(total=len(future_dict), desc="Calling Qwen3-ASR-Flash API")
+            for future in concurrent.futures.as_completed(future_dict):
+                idx = future_dict[future]
+                language, recog_text = future.result()
+                results.append((idx, recog_text))
+                languages.append(language)
+                if not silence:
+                    pbar.update(1)
+            if not silence:
+                pbar.close()
 
     # Sort and splice in the original order
     results.sort(key=lambda x: x[0])
@@ -112,9 +111,6 @@ def main():
     if not silence:
         print(f"Detected Language: {language}")
         print(f"Full Transcription: {full_text}")
-
-    # Delete tmp save dir
-    os.system(f"rm -rf {save_dir}")
 
     # Save full text to local file
     if os.path.exists(input_file):
@@ -142,9 +138,10 @@ def main():
                 content=content
             ))
         final_srt_content = srt.compose(subtitles)
-        with open(os.path.splitext(save_file)[0] + ".srt", 'w') as f:
+        subtitle_path = os.path.splitext(save_file)[0] + ".srt"
+        with open(subtitle_path, 'w') as f:
             f.write(final_srt_content)
-    print(f"SRT subtitles of \"{input_file}\" from Qwen3-ASR-Flash API saved to \"{save_dir}\"!")
+        print(f'SRT subtitles of "{input_file}" from Qwen3-ASR-Flash API saved to "{subtitle_path}"!')
 
 
 if __name__ == '__main__':
